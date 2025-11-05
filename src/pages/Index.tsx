@@ -7,7 +7,7 @@ import SearchResults from "@/components/SearchResults";
 import RouteResults from "@/components/RouteResults";
 import RouteDetailsView from "@/components/route-details/RouteDetailsView";
 import MethodologyDrawer from "@/components/MethodologyDrawer";
-import ApiKeyInput from "@/components/ApiKeyInput";
+// Removed ApiKeyInput: default env key will be used
 import ThemeToggle from "@/components/ThemeToggle";
 import { getCurrentPosition } from "@/utils/location";
 import { LocationError } from "@/types/location";
@@ -24,10 +24,8 @@ const Index = () => {
   const [error, setError] = useState<LocationError | null>(null);
   const [isRouteDetailsOpen, setIsRouteDetailsOpen] = useState(false);
   const [selectedRoute, setSelectedRoute] = useState<any>(null);
-  const [apiKey, setApiKey] = useState<string | null>(null);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
   const [currentSearch, setCurrentSearch] = useState<SearchResult | null>(null);
-  const [mapsApiKey, setMapsApiKey] = useState<string | null>(null);
   const [processedLogo, setProcessedLogo] = useState<string>(logo);
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false);
   // From search (no bias)
@@ -54,37 +52,28 @@ const Index = () => {
   } = useRouteCalculation();
   
   useEffect(() => {
-    if (apiKey) {
-      const keyToUse = apiKey;
-      setMapsApiKey(keyToUse);
-      apiKeyManager.setGoogleMapsKey(keyToUse);
-      
-      const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(keyToUse)}&loading=async&libraries=places`;
-      // Recommended loading pattern
-      script.setAttribute('loading', 'async');
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-
-      // Do not auto geolocate; only load Maps
-      script.onload = () => {};
-      
-      script.onerror = () => {
-        setError({
-          title: "API Key Error",
-          message: "Failed to load Google Maps API. Please check your API key."
-        });
-      };
+    const keyToUse = apiKeyManager.getGoogleMapsKey();
+    if (!keyToUse) {
+      setError({ title: "API Key Missing", message: "Google Maps API key is not configured." });
+      return;
     }
-    
-    return () => {
-      const script = document.querySelector('script[src*="maps.googleapis.com"]');
-      if (script) {
-        document.head.removeChild(script);
-      }
+
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(keyToUse)}&loading=async&libraries=places`;
+    script.setAttribute('loading', 'async');
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+
+    script.onerror = () => {
+      setError({ title: "API Key Error", message: "Failed to load Google Maps API. Please check your API key." });
     };
-  }, [apiKey]);
+
+    return () => {
+      const existing = document.querySelector('script[src*="maps.googleapis.com"]');
+      if (existing) document.head.removeChild(existing);
+    };
+  }, []);
   const handleUseMyLocation = async () => {
     try {
       const position = await getCurrentPosition();
@@ -144,11 +133,7 @@ const Index = () => {
     setSelectedRoute(route);
     setIsRouteDetailsOpen(true);
   };
-  const handleApiKeySubmit = (key: string) => {
-    if (key.trim()) {
-      setApiKey(key.trim());
-    }
-  };
+  // removed: ApiKeyInput submit handler
   
   // no AI key in normal mode
   useEffect(() => {
@@ -159,10 +144,7 @@ const Index = () => {
     };
   }, [abortController]);
 
-  // Always show API key input if no key is set
-  if (!apiKey) {
-    return <ApiKeyInput onSubmit={handleApiKeySubmit} />;
-  }
+  // ApiKeyInput removed: app uses env default key
   return <div className="min-h-screen gradient-aero-subtle relative overflow-hidden">
       {/* Decorative gradient orbs */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-float" />

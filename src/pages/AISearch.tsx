@@ -5,7 +5,7 @@ import OriginDestinationForm from "@/components/OriginDestinationForm";
 import SearchResults from "@/components/SearchResults";
 import ErrorAlert from "@/components/ErrorAlert";
 import ThemeToggle from "@/components/ThemeToggle";
-import ApiKeyInput from "@/components/ApiKeyInput";
+// Removed ApiKeyInput: default env key will be used
 import SuggestionReasoningPanel from "@/components/SuggestionReasoningPanel";
 import { useGooglePlaces } from "@/hooks/useGooglePlaces";
 import { useRouteCalculation } from "@/hooks/useRouteCalculation";
@@ -19,7 +19,6 @@ export default function AISearch() {
   const [destinationQuery, setDestinationQuery] = useState("");
   const [originCoords, setOriginCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [error, setError] = useState<LocationError | null>(null);
-  const [apiKey, setApiKey] = useState<string | null>(null);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
   const [currentSearch, setCurrentSearch] = useState<SearchResult | null>(null);
   const [isLoadingNLSuggestions, setIsLoadingNLSuggestions] = useState(false);
@@ -49,26 +48,28 @@ export default function AISearch() {
   } = useRouteCalculation();
 
   useEffect(() => {
-    if (apiKey) {
-      const keyToUse = apiKey;
-      apiKeyManager.setGoogleMapsKey(keyToUse);
-
-      const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(keyToUse)}&loading=async&libraries=places`;
-      script.setAttribute('loading', 'async');
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-
-      script.onerror = () => {
-        setError({ title: "API Key Error", message: "Failed to load Google Maps API. Please check your API key." });
-      };
+    const keyToUse = apiKeyManager.getGoogleMapsKey();
+    if (!keyToUse) {
+      setError({ title: "API Key Missing", message: "Google Maps API key is not configured." });
+      return;
     }
-    return () => {
-      const script = document.querySelector('script[src*="maps.googleapis.com"]');
-      if (script) document.head.removeChild(script);
+
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(keyToUse)}&loading=async&libraries=places`;
+    script.setAttribute('loading', 'async');
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+
+    script.onerror = () => {
+      setError({ title: "API Key Error", message: "Failed to load Google Maps API. Please check your API key." });
     };
-  }, [apiKey]);
+
+    return () => {
+      const existing = document.querySelector('script[src*="maps.googleapis.com"]');
+      if (existing) document.head.removeChild(existing);
+    };
+  }, []);
 
   const handleUseMyLocation = async () => {
     try {
@@ -163,13 +164,9 @@ export default function AISearch() {
     setAbortController(null);
   };
 
-  const handleApiKeySubmit = (key: string) => {
-    if (key.trim()) setApiKey(key.trim());
-  };
+  // removed: ApiKeyInput submit handler
 
-  if (!apiKey) {
-    return <ApiKeyInput onSubmit={handleApiKeySubmit} />;
-  }
+  // ApiKeyInput removed: app uses env default key
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-500/15 via-indigo-500/15 to-fuchsia-500/15 relative overflow-hidden">
